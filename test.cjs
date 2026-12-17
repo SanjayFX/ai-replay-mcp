@@ -60,6 +60,31 @@ try{
   assert.deepEqual(data.prompts,stats.prompts)
   if(process.platform!=='win32')assert.equal(fs.statSync(report).mode&0o077,0)
   fs.rmSync(require('node:path').dirname(report),{recursive:true})
+  // Website pairing produces only a sealed link, with no private file left behind.
+  const {createECDH,hkdfSync,createDecipheriv}=require('node:crypto')
+  const tab=createECDH('prime256v1')
+  const pub=tab.generateKeys('base64url','compressed')
+  const web=spawnSync(process.execPath,[join(__dirname,'cli.cjs'),'replay','--web='+pub,'--no-open',...(enabled?['--prompts']:[])],{
+   cwd:dir,env:{...env,PATH:''},input:'',timeout:15000,encoding:'utf8'
+  })
+  assert.equal(web.status,0,web.stderr)
+  const url=new URL(web.stdout.trim())
+  assert.equal(url.origin,require('./package.json').homepage)
+  assert.equal(url.pathname,'/')
+  assert.equal(url.search,'')
+  assert.match(url.hash,/^#r1\.[a-f0-9]{32}\.[a-zA-Z0-9_-]+$/)
+  assert(!fs.readdirSync(dir).some(s=>s.startsWith('ai-replay-')))
+  const bytes=Buffer.from(url.hash.split('.')[2],'base64url')
+  const iv=bytes.subarray(65,77)
+  const key=hkdfSync('sha256',tab.computeSecret(bytes.subarray(0,65)),iv,Buffer.from('AI Replay web v1'),32)
+  const open=()=>{
+   const dec=createDecipheriv('aes-256-gcm',key,iv)
+   dec.setAuthTag(bytes.subarray(-16))
+   return JSON.parse(require('node:zlib').gunzipSync(Buffer.concat([dec.update(bytes.subarray(77,-16)),dec.final()])))
+  }
+  assert.deepEqual(open(),data)
+  bytes[80]^=1
+  assert.throws(open)
  }
  console.log('MCP discovery, validation, report, duplicate handling, opt-in and privacy tests passed.')
 }finally{fs.rmSync(dir,{recursive:true,force:true})}

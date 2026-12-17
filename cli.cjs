@@ -5,6 +5,14 @@ const {Readable}=require('node:stream'),{execFile}=require('node:child_process')
 const {createInterface}=require('node:readline'),aggregate=require('./reader.cjs')
 const {join,basename}=path,home=os.homedir(),args=process.argv.slice(2)
 const mcp=args.includes('--mcp')
+const webIndex=args.findIndex(a=>a.startsWith('--web='))
+let recipient
+if(webIndex>=0){
+ try{
+  if(!args.includes('replay'))throw Error()
+  recipient=require('./web.cjs').receiver(args.splice(webIndex,1)[0].slice(6))
+ }catch{console.error('Copy a fresh Replay command from the website.');process.exit(1)}
+}
 function files(){
  const found=new Map()
  function walk(dir,pattern,depth=0,sub=''){
@@ -49,6 +57,10 @@ async function generate(){
  if(!stats.sources.length)throw Error('No supported 2026 usage found on this device. Run on the computer where you code, or use manual import.')
  const user=os.userInfo().username
  stats.suggestedName=/^[\p{L}\p{N} _.\-]{1,32}$/u.test(user)&&!['root','admin','user','administrator'].includes(user.toLowerCase())?user:''
+ if(mcp&&process.send&&process.env.AI_REPLAY_LOCAL_PIPE==='web'){
+  process.send({stats})
+  return
+ }
  const payload=JSON.stringify(stats).replace(/</g,'\\u003c')
  const html=fs.readFileSync(join(__dirname,'player.html'),'utf8').replace('__DATA__',()=>payload)
  const dir=fs.mkdtempSync(join(os.tmpdir(),'ai-replay-'))
@@ -58,11 +70,12 @@ async function generate(){
  return dest
 }
 async function openReport(dest){
- if(!args.includes('--no-open')){
-  const [cmd,...params]=process.platform==='darwin'?['open',dest]:process.platform==='win32'?['rundll32.exe','url.dll,FileProtocolHandler',require('node:url').pathToFileURL(dest).href]:['xdg-open',dest]
+ if(dest&&!args.includes('--no-open')){
+  const [cmd,...params]=process.platform==='darwin'?['open',dest]:process.platform==='win32'?['rundll32.exe','url.dll,FileProtocolHandler',recipient?dest:require('node:url').pathToFileURL(dest).href]:['xdg-open',dest]
   const opened=await new Promise(done=>execFile(cmd,params,{timeout:10000},err=>done(!err)))
   if(!opened&&mcp)throw Error('Browser could not open. Run the Replay command in Terminal instead.')
-  if(!opened)console.error('Open the report using the path below.')
+  if(!opened&&recipient)console.error('Open this encrypted link in the browser where you copied the command.\n'+dest)
+  else if(!opened)console.error('Open the report using the path below.')
  }
  return dest
 }
@@ -94,15 +107,24 @@ async function serve(){
  }
 }
 if(args.includes('--version'))console.log(require('./package.json').version)
-else if(args.includes('--help')||!args.length)console.log('ai-replay-mcp replay [--prompts] [--no-open]\nRun the built-in MCP client to open your Replay. --prompts opts into storing one repeated phrase. --no-open prints the local file path.\nAdvanced modes: --mcp for a stdio server, local for direct generation, claude/codex/gemini for a signed-in assistant.')
+else if(args.includes('--help')||!args.length)console.log('ai-replay-mcp replay [--web=PAIRING_CODE] [--prompts] [--no-open]\nRun the built-in MCP client to open your Replay. --prompts opts into storing one repeated phrase. Copy the paired command from the site for web playback. --no-open prints the path or encrypted link.\nAdvanced modes: --mcp for a stdio server, local for direct generation, claude/codex/gemini for a signed-in assistant.')
 else if(args.some(a=>!['replay','claude','codex','gemini','local','--mcp','--prompts','--no-open'].includes(a))||args.filter(a=>!['--prompts','--no-open'].includes(a)).length!==1){
  console.error('Choose one mode. Run ai-replay-mcp --help for usage.');process.exitCode=1
 }
 else if(mcp)serve().catch(()=>process.exitCode=1)
 else if(args.includes('local')||args.includes('replay')){
  if(args.includes('--prompts'))console.error('Prompt insights on. One short repeat may appear in your private report.')
- const report=args.includes('replay')?require('./client.cjs')(args.includes('--prompts')):generate()
- report.then(openReport).then(file=>console.log('\nYour private Replay is ready. Share only exported cards and videos.\n'+file))
+ const report=args.includes('replay')?require('./client.cjs')(args.includes('--prompts'),!!recipient):generate()
+ report.then(async result=>{
+  if(recipient){
+   const link=require('./web.cjs').webLink(result,recipient)
+   if(args.includes('--no-open'))console.log(link)
+   else{
+    console.log('Opening AI Replay on the website. Keep the original tab open.')
+    await openReport(link)
+   }
+  }else console.log('\nYour private Replay is ready. Share only exported cards and videos.\n'+await openReport(result))
+ })
  .catch(e=>{console.error(e.message.startsWith('No supported')?e.message:'Unable to create the report. Check your local file permissions and disk space.');process.exitCode=1})
 }
 else process.exitCode=require('./session.cjs')(args.find(a=>!a.startsWith('-')),args.includes('--prompts'))

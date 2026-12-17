@@ -1,6 +1,6 @@
 {
   "name":"ai-replay-mcp",
-  "version":"2.1.0",
+  "version":"2.2.0",
   "description":"Open a private AI Replay from Claude Code, Codex and Gemini CLI usage with built-in local MCP.",
   "bin":{"ai-replay-mcp":"cli.cjs"},
   "author":"sanjay.studio",
@@ -8,6 +8,6 @@
   "homepage":"https://ai-replay-studio-26.vercel.app",
   "license":"UNLICENSED",
   "engines":{"node":">=18"},
-  "files":["cli.cjs","reader.cjs","client.cjs","session.cjs","player.html","NOTICES.txt"],
+  "files":["cli.cjs","reader.cjs","client.cjs","web.cjs","session.cjs","player.html","NOTICES.txt"],
   "publishConfig":{"access":"public","registry":"https://registry.npmjs.org/"}
 }
