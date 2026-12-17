@@ -4,12 +4,12 @@ Create a 2026 coding recap from Claude Code, Codex and Gemini CLI usage on your 
 
 ## Open your Replay
 
-Choose **Make my Replay** on the [website](https://ai-replay-studio-26.vercel.app). Copy the command and run it in Terminal or PowerShell on the computer where you code. Keep that tab open. The command includes the tab's public pairing key. The new website tab and the original one will show your recap. If your default browser has a different profile, copy the encrypted result back to the original tab when prompted.
+Choose **Make my Replay** on the [website](https://ai-replay-studio-26.vercel.app). Copy the command and run it in Terminal or PowerShell on the computer where you code. Keep that tab open. The command includes the tab's public pairing key. On macOS the site can include a browser hint so the helper opens in the same browser app. Only Chrome, Safari, Firefox, Edge, Brave and Comet are recognized. The system default handles other cases. The new website tab and the original one will show your recap. If your default browser has a different profile, copy the encrypted result back to the original tab when prompted.
 
 For the offline player only, run this version without the website pairing key. Requires Node.js 18+ and npm. Review npm’s download prompt if it appears.
 
 ```sh
-npx https://github.com/SanjayFX/ai-replay-mcp/releases/download/v2.2.0/ai-replay-mcp-2.2.0.tgz replay
+npx https://github.com/SanjayFX/ai-replay-mcp/releases/download/v2.2.1/ai-replay-mcp-2.2.1.tgz replay
 ```
 
 The built-in MCP client calls `make_replay` once and disconnects. The unpaired command opens the bundled offline player. No AI login, extra assistant session, folder selection or permanent MCP configuration is needed. All supported tools with recorded 2026 usage appear together. Web chats are excluded.
@@ -33,9 +33,9 @@ npm fetches the package. Only the optional assistant modes launch a client that 
 Use GitHub CLI to check the release and its attached npm archive.
 
 ```sh
-gh release verify v2.2.0 -R SanjayFX/ai-replay-mcp
-gh release download v2.2.0 -R SanjayFX/ai-replay-mcp -p ai-replay-mcp-2.2.0.tgz
-gh release verify-asset v2.2.0 ai-replay-mcp-2.2.0.tgz -R SanjayFX/ai-replay-mcp
+gh release verify v2.2.1 -R SanjayFX/ai-replay-mcp
+gh release download v2.2.1 -R SanjayFX/ai-replay-mcp -p ai-replay-mcp-2.2.1.tgz
+gh release verify-asset v2.2.1 ai-replay-mcp-2.2.1.tgz -R SanjayFX/ai-replay-mcp
 ```
 
 The release checks establish artifact origin and integrity. They do not assess code safety. Read the launcher and reader before authorizing local access.

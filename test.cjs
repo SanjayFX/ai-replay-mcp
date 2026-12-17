@@ -64,7 +64,10 @@ try{
   const {createECDH,hkdfSync,createDecipheriv}=require('node:crypto')
   const tab=createECDH('prime256v1')
   const pub=tab.generateKeys('base64url','compressed')
-  const web=spawnSync(process.execPath,[join(__dirname,'cli.cjs'),'replay','--web='+pub,'--no-open',...(enabled?['--prompts']:[])],{
+  const badBrowser=spawnSync(process.execPath,[join(__dirname,'cli.cjs'),'replay','--web='+pub,'--browser=unsupported','--no-open'],{env,cwd:dir,encoding:'utf8'})
+  assert.equal(badBrowser.status,1)
+  assert(!badBrowser.stderr.includes('MCP connected'))
+  const web=spawnSync(process.execPath,[join(__dirname,'cli.cjs'),'replay','--web='+pub,'--browser=chrome','--no-open',...(enabled?['--prompts']:[])],{
    cwd:dir,env:{...env,PATH:''},input:'',timeout:15000,encoding:'utf8'
   })
   assert.equal(web.status,0,web.stderr)

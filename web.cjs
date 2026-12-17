@@ -24,4 +24,9 @@ function webLink(stats,pub){
  // Only the originating tab holds the private key. No API requests or local server.
  return site+'#r1.'+id+'.'+encrypted.toString('base64url')
 }
-module.exports={receiver,webLink}
+// Browser names are fixed here. Never execute a caller-supplied program or shell.
+const macBrowsers=new Map([
+ ['chrome','com.google.Chrome'],['safari','com.apple.Safari'],['firefox','org.mozilla.firefox'],
+ ['edge','com.microsoft.edgemac'],['brave','com.brave.Browser'],['comet','ai.perplexity.comet']
+])
+module.exports={receiver,webLink,macBrowsers}

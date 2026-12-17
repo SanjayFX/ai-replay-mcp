@@ -6,11 +6,16 @@ const {createInterface}=require('node:readline'),aggregate=require('./reader.cjs
 const {join,basename}=path,home=os.homedir(),args=process.argv.slice(2)
 const mcp=args.includes('--mcp')
 const webIndex=args.findIndex(a=>a.startsWith('--web='))
-let recipient
+let recipient,browser
 if(webIndex>=0){
  try{
   if(!args.includes('replay'))throw Error()
   recipient=require('./web.cjs').receiver(args.splice(webIndex,1)[0].slice(6))
+  const i=args.findIndex(a=>a.startsWith('--browser='))
+  if(i>=0){
+   browser=require('./web.cjs').macBrowsers.get(args.splice(i,1)[0].slice(10))
+   if(!browser)throw Error()
+  }
  }catch{console.error('Copy a fresh Replay command from the website.');process.exit(1)}
 }
 function files(){
@@ -71,8 +76,10 @@ async function generate(){
 }
 async function openReport(dest){
  if(dest&&!args.includes('--no-open')){
-  const [cmd,...params]=process.platform==='darwin'?['open',dest]:process.platform==='win32'?['rundll32.exe','url.dll,FileProtocolHandler',recipient?dest:require('node:url').pathToFileURL(dest).href]:['xdg-open',dest]
-  const opened=await new Promise(done=>execFile(cmd,params,{timeout:10000},err=>done(!err)))
+  const [cmd,...params]=process.platform==='darwin'?['/usr/bin/open',dest]:process.platform==='win32'?['rundll32.exe','url.dll,FileProtocolHandler',recipient?dest:require('node:url').pathToFileURL(dest).href]:['xdg-open',dest]
+  const launch=argv=>new Promise(done=>execFile(cmd,argv,{timeout:10000},err=>done(!err)))
+  const targeted=recipient&&process.platform==='darwin'&&browser
+  const opened=(targeted&&await launch(['-b',browser,dest]))||await launch(params)
   if(!opened&&mcp)throw Error('Browser could not open. Run the Replay command in Terminal instead.')
   if(!opened&&recipient)console.error('Open this encrypted link in the browser where you copied the command.\n'+dest)
   else if(!opened)console.error('Open the report using the path below.')
@@ -107,7 +114,7 @@ async function serve(){
  }
 }
 if(args.includes('--version'))console.log(require('./package.json').version)
-else if(args.includes('--help')||!args.length)console.log('ai-replay-mcp replay [--web=PAIRING_CODE] [--prompts] [--no-open]\nRun the built-in MCP client to open your Replay. --prompts opts into storing one repeated phrase. Copy the paired command from the site for web playback. --no-open prints the path or encrypted link.\nAdvanced modes: --mcp for a stdio server, local for direct generation, claude/codex/gemini for a signed-in assistant.')
+else if(args.includes('--help')||!args.length)console.log('ai-replay-mcp replay [--web=PAIRING_CODE] [--browser=NAME] [--prompts] [--no-open]\nRun the built-in MCP client to open your Replay. --prompts opts into storing one repeated phrase. Copy the paired command from the site for web playback. --no-open prints the path or encrypted link.\nAdvanced modes: --mcp for a stdio server, local for direct generation, claude/codex/gemini for a signed-in assistant.')
 else if(args.some(a=>!['replay','claude','codex','gemini','local','--mcp','--prompts','--no-open'].includes(a))||args.filter(a=>!['--prompts','--no-open'].includes(a)).length!==1){
  console.error('Choose one mode. Run ai-replay-mcp --help for usage.');process.exitCode=1
 }
