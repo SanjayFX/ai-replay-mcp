@@ -54,10 +54,14 @@ async function generate(){
  const dir=fs.mkdtempSync(join(os.tmpdir(),'ai-replay-'))
  const dest=join(dir,'Replay-2026.html')
  fs.writeFileSync(dest,html,{flag:'wx',mode:0o600})
+ if(mcp&&process.send&&process.env.AI_REPLAY_LOCAL_PIPE==='internal')process.send({report:dest})
+ return dest
+}
+async function openReport(dest){
  if(!args.includes('--no-open')){
   const [cmd,...params]=process.platform==='darwin'?['open',dest]:process.platform==='win32'?['rundll32.exe','url.dll,FileProtocolHandler',require('node:url').pathToFileURL(dest).href]:['xdg-open',dest]
   const opened=await new Promise(done=>execFile(cmd,params,{timeout:10000},err=>done(!err)))
-  if(!opened&&mcp)throw Error('Browser could not open. Use the Terminal tab on the site instead.')
+  if(!opened&&mcp)throw Error('Browser could not open. Run the Replay command in Terminal instead.')
   if(!opened)console.error('Open the report using the path below.')
  }
  return dest
@@ -77,23 +81,28 @@ async function serve(){
   if(method==='initialize'){
    initialized=true
    const ver=params?.protocolVersion
-   ok({protocolVersion:['2024-11-05','2025-03-26','2025-06-18','2025-11-25'].includes(ver)?ver:'2025-11-25',capabilities:{tools:{}},serverInfo:{name:'ai-replay',version:'2.0.0'}})
+   ok({protocolVersion:['2024-11-05','2025-03-26','2025-06-18','2025-11-25'].includes(ver)?ver:'2025-11-25',capabilities:{tools:{}},serverInfo:{name:'ai-replay',version:require('./package.json').version}})
   }else if(method==='ping')ok({})
   else if(!initialized)error(-32600,'Initialize first')
   else if(method==='tools/list')ok({tools:[tool]})
   else if(method==='tools/call'){
    if(params?.name!==tool.name||Object.keys(params.arguments||{}).length){error(-32602,'Unknown tool or arguments');continue}
    if(completed){ok({isError:true,content:[{type:'text',text:'A Replay has already been created. Start a new session to run again.'}]});continue}
-   try{await generate();completed=true;ok({content:[{type:'text',text:'Replay generated. Check the local browser. No personal stats were sent to this chat.'}]})}
+   try{await openReport(await generate());completed=true;ok({content:[{type:'text',text:'Replay generated. Check the local browser. No personal stats were sent to this chat.'}]})}
    catch(e){ok({isError:true,content:[{type:'text',text:/^(No supported|Browser could)/.test(e.message)?e.message:'Could not build the local Replay. Try manual import.'}]})}
   }else error(-32601,'Method not found')
  }
 }
-if(args.includes('--version'))console.log('2.0.0')
-else if(args.includes('--help')||!args.length)console.log('ai-replay-mcp <claude|codex|gemini|local|--mcp> [--prompts] [--no-open]\nChoose your installed CLI for one session, local for a private report, or --mcp for stdio. --prompts opts into storing a short repeated phrase. --no-open skips opening the local report.')
-else if(args.some(a=>!['claude','codex','gemini','local','--mcp','--prompts','--no-open'].includes(a))||args.filter(a=>!['--prompts','--no-open'].includes(a)).length!==1){
+if(args.includes('--version'))console.log(require('./package.json').version)
+else if(args.includes('--help')||!args.length)console.log('ai-replay-mcp replay [--prompts] [--no-open]\nRun the built-in MCP client to open your Replay. --prompts opts into storing one repeated phrase. --no-open prints the local file path.\nAdvanced modes: --mcp for a stdio server, local for direct generation, claude/codex/gemini for a signed-in assistant.')
+else if(args.some(a=>!['replay','claude','codex','gemini','local','--mcp','--prompts','--no-open'].includes(a))||args.filter(a=>!['--prompts','--no-open'].includes(a)).length!==1){
  console.error('Choose one mode. Run ai-replay-mcp --help for usage.');process.exitCode=1
 }
 else if(mcp)serve().catch(()=>process.exitCode=1)
-else if(!args.includes('local'))process.exitCode=require('./session.cjs')(args.find(a=>!a.startsWith('-')),args.includes('--prompts'))
-else generate().then(file=>console.log('\nYour private Replay is ready. Share cards, not the HTML file.\n'+file)).catch(e=>{console.error(e.message.startsWith('No supported')?e.message:'Unable to create the report. Check your local file permissions and disk space.');process.exitCode=1})
+else if(args.includes('local')||args.includes('replay')){
+ if(args.includes('--prompts'))console.error('Prompt insights on. One short repeat may appear in your private report.')
+ const report=args.includes('replay')?require('./client.cjs')(args.includes('--prompts')):generate()
+ report.then(openReport).then(file=>console.log('\nYour private Replay is ready. Share only exported cards and videos.\n'+file))
+ .catch(e=>{console.error(e.message.startsWith('No supported')?e.message:'Unable to create the report. Check your local file permissions and disk space.');process.exitCode=1})
+}
+else process.exitCode=require('./session.cjs')(args.find(a=>!a.startsWith('-')),args.includes('--prompts'))

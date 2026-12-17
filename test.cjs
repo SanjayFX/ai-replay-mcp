@@ -13,7 +13,18 @@ function run(args,requests=[]){
 }
 const init={method:'initialize',params:{protocolVersion:'2025-11-25'}}
 const call={method:'tools/call',params:{name:'make_replay',arguments:{}}}
+function plugAndPlay(prompts){
+ const result=spawnSync(process.execPath,[join(__dirname,'cli.cjs'),'replay','--no-open',...(prompts?['--prompts']:[])],{
+  cwd:dir,env:{...env,PATH:''},input:'',timeout:12000,encoding:'utf8'
+ })
+ assert.match(result.stderr,/MCP connected/)
+ assert(!/private-sample|Make it smoother/.test(result.stdout+result.stderr))
+ return result
+}
 try{
+ const empty=plugAndPlay(false)
+ assert.equal(empty.status,1)
+ assert.match(empty.stderr,/No supported 2026 usage/)
  const [server,tools]=run(['--mcp','--no-open'],[init,{method:'tools/list'}])
  assert.equal(server.result.serverInfo.version,require('./package.json').version)
  assert.equal(tools.result.tools[0].name,'make_replay')
@@ -38,6 +49,17 @@ try{
   if(enabled)assert.equal(stats.prompts.top.count,2)
   else assert(!stats.prompts)
   fs.rmSync(folder,{recursive:true})
+  const result=plugAndPlay(enabled)
+  assert.equal(result.status,0,result.stderr)
+  const report=result.stdout.trim().split('\n').at(-1)
+  assert.equal(fs.readdirSync(dir).filter(s=>s.startsWith('ai-replay-')).length,1)
+  const page=fs.readFileSync(report,'utf8')
+  assert(!page.includes('private-sample'))
+  const data=JSON.parse(page.split('window.RECAP=')[1].split(';')[0])
+  assert.deepEqual(data.sources,stats.sources)
+  assert.deepEqual(data.prompts,stats.prompts)
+  if(process.platform!=='win32')assert.equal(fs.statSync(report).mode&0o077,0)
+  fs.rmSync(require('node:path').dirname(report),{recursive:true})
  }
  console.log('MCP discovery, validation, report, duplicate handling, opt-in and privacy tests passed.')
 }finally{fs.rmSync(dir,{recursive:true,force:true})}
